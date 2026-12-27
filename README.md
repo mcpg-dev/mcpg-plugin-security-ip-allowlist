@@ -14,8 +14,9 @@ caller claims to be.
 - Parses every `allow` entry into a network at load time. An unparseable CIDR
   refuses to register rather than silently shrinking the allowlist.
 - Reads the caller's address that the mcpg gateway resolved, which it passes as
-  `_client_ip` on the evaluation config: the transport peer, or the first
-  `X-Forwarded-For` hop when `gateway.server.trust_proxy_ip` is `true`. A host
+  `_client_ip` on the evaluation config: the transport peer, or the
+  `X-Forwarded-For` entry that `gateway.server.trusted_proxy_hops` selects when
+  `gateway.server.trust_proxy_ip` is `true`. A host
   that passes request headers instead puts them in a `_request_headers` map;
   the gate then takes the first comma-separated value of `ip_header`, falling
   back to `x-real-ip`.
@@ -67,11 +68,12 @@ Unknown fields are rejected.
   gateway that is the transport peer, so behind a load balancer every caller
   has the balancer's address until you set `gateway.server.trust_proxy_ip:
   true`. A call with no address is denied.
-- **The leftmost forwarded hop is used.** With `trust_proxy_ip: true` the
-  gateway takes the first `X-Forwarded-For` value, and there is no
-  trusted-proxy-depth accounting, so a caller able to set the header chooses
-  the address the gate sees. Set it only behind a proxy that overwrites the
-  header rather than appending to it.
+- **The trusted entry counts from the right.** With `trust_proxy_ip: true` the
+  gateway (0.12.3 or later) takes the last `X-Forwarded-For` value, the one the
+  proxy in front of it wrote. With more than one proxy, set
+  `gateway.server.trusted_proxy_hops` to their number. When the list is too
+  short or the value is not an address, the gate gets the address of the
+  connection. Make the proxy the only way to reach the gateway.
 - **Bad configuration fails the load.** An invalid CIDR aborts construction,
   which the host turns into a registration failure. The gate never runs with a
   partially parsed allowlist.
